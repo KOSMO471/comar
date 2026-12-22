@@ -22,7 +22,6 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-# QR Kod kütüphanesi kontrolü
 try:
     import qrcode
     QR_KUTUPHANE_VAR = True
@@ -32,15 +31,13 @@ except ImportError:
 ISLETIM_SISTEMI = platform.system()
 AYAR_DOSYASI = os.path.join(os.path.expanduser("~"), ".comar_config.json")
 SUNUCU_PORT = 8765
-MAX_PAYLOAD_SIZE = 64 * 1024  # 64 KB DoS / Payload Sınırı
-OTURUM_ZAMAN_ASIMI = 300      # 5 dakika hareketsizlik durumunda oturum sonlandırma
+MAX_PAYLOAD_SIZE = 64 * 1024
+OTURUM_ZAMAN_ASIMI = 300
 
 def yerel_ip_bul():
-    """İnternet erişimi gerektirmeden etkin yerel ağ arayüzünün IP adresini bulur."""
     s = None
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        # TEST-NET adresine yönlendirme tablosu üzerinden bakılır; paket gönderilmez.
         s.connect(("192.0.2.1", 9))
         ip = s.getsockname()[0]
         return ip if ip and not ip.startswith("127.") else "127.0.0.1"
@@ -52,20 +49,20 @@ def yerel_ip_bul():
 
 CEVIRILER = {
     "TR": {
-        "baslik": "🐕 Çomar - Güvenli Sistem Bakım Aracı",
+        "baslik": "Çomar - Güvenli Sistem Bakım Aracı",
         "alt_baslik": f"Sistem: {ISLETIM_SISTEMI} | Wi-Fi Uzaktan Kontrol Güvenli Mod",
         "islemler": "Bakım ve Onarım Görevleri",
         "tumunu_sec": "Tümünü Seç",
         "temizle": "Temizle",
         "kuru_calistir": "Kuru çalıştırma (Simülasyon)",
         "oto_rapor": "Raporu otomatik aç",
-        "tema_degistir": "🌓 Tema",
-        "dil_degistir": "🌐 EN",
-        "sunucu_ac": "🌐 Web Kontrolü Aç",
-        "sunucu_kapat": "🛑 Web Kontrolü Kapat",
-        "baslat": "🚀 Çomar'ı Başlat",
+        "tema_degistir": "Tema",
+        "dil_degistir": "EN",
+        "sunucu_ac": "Web Kontrolü Aç",
+        "sunucu_kapat": "Web Kontrolü Kapat",
+        "baslat": "Çomar'ı Başlat",
         "hazir": "Hazır. Görev bekliyor...",
-        "rapor_ac": "📄 Raporu Aç",
+        "rapor_ac": "Raporu Aç",
         "uyari_secim": "Lütfen en az bir bakım görevi seçin.",
         "yetki_baslik": "Yönetici / Root İzni",
         "yetki_mesaj_win": "Tam temizlik için Yönetici izni gerekiyor.\nYönetici olarak yeniden başlatılsın mı?",
@@ -88,20 +85,20 @@ CEVIRILER = {
         }
     },
     "EN": {
-        "baslik": "🐕 Comar - Secure System Maintenance Tool",
+        "baslik": "Comar - Secure System Maintenance Tool",
         "alt_baslik": f"OS: {ISLETIM_SISTEMI} | Wi-Fi Remote Control Secure Mode",
         "islemler": "Maintenance & Repair Tasks",
         "tumunu_sec": "Select All",
         "temizle": "Clear",
         "kuru_calistir": "Dry Run (Simulation)",
         "oto_rapor": "Auto-open report",
-        "tema_degistir": "🌓 Theme",
-        "dil_degistir": "🌐 TR",
-        "sunucu_ac": "🌐 Start Web Control",
-        "sunucu_kapat": "🛑 Stop Web Control",
-        "baslat": "🚀 Unleash Comar",
+        "tema_degistir": "Theme",
+        "dil_degistir": "TR",
+        "sunucu_ac": "Start Web Control",
+        "sunucu_kapat": "Stop Web Control",
+        "baslat": "Unleash Comar",
         "hazir": "Ready. Waiting for tasks...",
-        "rapor_ac": "📄 Open Report",
+        "rapor_ac": "Open Report",
         "uyari_secim": "Please select at least one task.",
         "yetki_baslik": "Administrator / Root Privilege",
         "yetki_mesaj_win": "Comar needs Administrator privileges.\nRestart as Administrator?",
@@ -126,8 +123,36 @@ CEVIRILER = {
 }
 
 TEMALAR = {
-    "light": {"bg": "#f0f2f5", "fg": "#202124", "log_bg": "#ffffff", "log_fg": "#202124", "accent": "#1a73e8", "sub_fg": "#5f6368"},
-    "dark": {"bg": "#18191a", "fg": "#e4e6eb", "log_bg": "#121212", "log_fg": "#00ff88", "accent": "#4dabf7", "sub_fg": "#b0b3b8"}
+    "light": {
+        "bg": "#f5f5f3",
+        "surface": "#ffffff",
+        "surface_alt": "#ecece8",
+        "fg": "#18181b",
+        "log_bg": "#141416",
+        "log_fg": "#f4f4f5",
+        "accent": "#c2410c",
+        "accent_hover": "#9a3412",
+        "accent_fg": "#ffffff",
+        "sub_fg": "#52525b",
+        "border": "#d4d4d8",
+        "trough": "#e4e4e7",
+        "status_ok": "#15803d"
+    },
+    "dark": {
+        "bg": "#0b0b0c",
+        "surface": "#141417",
+        "surface_alt": "#1c1d21",
+        "fg": "#f4f4f5",
+        "log_bg": "#09090b",
+        "log_fg": "#e4e4e7",
+        "accent": "#f59e0b",
+        "accent_hover": "#d97706",
+        "accent_fg": "#09090b",
+        "sub_fg": "#a1a1aa",
+        "border": "#27272a",
+        "trough": "#27272a",
+        "status_ok": "#22c55e"
+    }
 }
 
 def yonetici_mi():
@@ -149,7 +174,6 @@ class ComarWebHandler(BaseHTTPRequestHandler):
     app_ref = None
 
     def _cors_headers(self):
-        # Panel aynı sunucudan sunulur; gereksiz çapraz-kaynak erişimi açılmaz.
         self.send_header("Vary", "Origin")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
@@ -203,11 +227,9 @@ class ComarWebHandler(BaseHTTPRequestHandler):
         app = self.app_ref
         parsed = urlparse(self.path)
 
-        # Panelin kendisi de yalnızca yerel ağdan görüntülenebilir.
         if parsed.path == "/" and not self._istemci_yerel_mi():
             return self._yanit_gonder(403, {"durum": "YASAKLI", "mesaj": "Yalnızca yerel ağdan erişime izin verilir."})
 
-        # Zenginleştirilmiş Mini HTML/CSS/JS Arayüzü (Ana Dizin /)
         if parsed.path == "/":
             self.send_response(200)
             self._cors_headers()
@@ -218,57 +240,155 @@ class ComarWebHandler(BaseHTTPRequestHandler):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0b0b0c">
 <title>Çomar | Mobil Kontrol</title>
 <style>
-:root{--black:#000000;--cream:#F7F7F7;--orange:#FFB22C;--brown:#854836;--surface:#17100d;--surface2:#211610;--muted:#c4b5ad;--line:rgba(247,247,247,.13);--danger:#ff8c78;--ok:#FFB22C}
-*{box-sizing:border-box}
-html{color-scheme:dark}
-body{margin:0;min-height:100vh;background:var(--black);color:var(--cream);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);line-height:1.5}
+:root{
+  --bg:#0b0b0c;
+  --surface:#141417;
+  --surface-elevated:#1b1c20;
+  --ink:#f4f4f5;
+  --muted:#a1a1aa;
+  --line:rgba(244,244,245,.12);
+  --accent:#f59e0b;
+  --accent-ink:#09090b;
+  --danger:#f87171;
+  --focus-ring:rgba(245,158,11,.28);
+  --radius-card:18px;
+  --radius-control:10px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{color-scheme:dark;overflow-x:clip}
+body{
+  margin:0;
+  min-height:100vh;
+  overflow-x:clip;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:1rem;
+  line-height:1.5;
+  padding:max(18px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom));
+}
 button,input{font:inherit}
-button{touch-action:manipulation}
-.shell{width:min(100%,680px);margin:0 auto;padding:18px 0 32px}
-.topbar{display:flex;align-items:center;gap:12px;padding:8px 2px 20px}
-.logo{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--orange);color:var(--black);font-size:27px;box-shadow:0 7px 24px rgba(255,178,44,.17)}
-.brand{font-size:1.12rem;font-weight:900;letter-spacing:.04em}
-.subtitle{color:var(--muted);font-size:.82rem}
-.card{background:linear-gradient(145deg,var(--surface2),var(--surface));border:1px solid var(--line);border-radius:22px;padding:clamp(18px,5vw,28px);box-shadow:0 18px 50px rgba(0,0,0,.32)}
-h1{font-size:clamp(1.55rem,6vw,2.1rem);line-height:1.15;margin:0 0 8px}
-h2{font-size:1.12rem;margin:0 0 14px}
+button{touch-action:manipulation;transition:background-color 140ms ease,transform 100ms ease,opacity 140ms ease}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.shell{width:min(100%,680px);margin:0 auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 20px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.brand-group{display:flex;flex-direction:column;gap:2px}
+.brand{font-size:1.05rem;font-weight:700;letter-spacing:-0.015em}
+.subtitle{color:var(--muted);font-size:.84rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:clamp(20px,4.5vw,32px)}
+h1{font-size:clamp(1.5rem,4.5vw,2rem);line-height:1.15;letter-spacing:-0.02em;font-weight:700;margin:0 0 10px;overflow-wrap:break-word;min-width:0}
+h2{font-size:1rem;line-height:1.3;letter-spacing:-0.01em;font-weight:600;margin:22px 0 12px}
 p{color:var(--muted);margin:0 0 18px}
-.kicker{display:inline-flex;align-items:center;gap:7px;color:var(--orange);font-size:.76rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
-.auth-copy{font-size:.93rem}
-.token-wrap{display:grid;grid-template-columns:1fr;gap:10px;margin-top:20px}
-input[type=text]{width:100%;min-height:58px;border:1px solid rgba(255,178,44,.45);border-radius:14px;background:#090706;color:var(--cream);padding:14px 16px;text-align:center;font-size:1.35rem;font-weight:850;letter-spacing:.3em;text-transform:uppercase;outline:none}
-input:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,178,44,.15)}
-.btn{width:100%;min-height:52px;border:0;border-radius:14px;padding:13px 18px;background:var(--orange);color:var(--black);font-weight:900;font-size:1rem;cursor:pointer}
-.btn:active{transform:scale(.99)}
-.btn:disabled{opacity:.55;cursor:wait}
-.btn.secondary{background:var(--brown);color:var(--cream)}
-.feedback{min-height:24px;margin-top:12px;font-size:.9rem;color:var(--orange)}
+.auth-copy{font-size:.95rem;max-width:52ch}
+.token-wrap{display:grid;grid-template-columns:1fr;gap:12px;margin-top:20px}
+input[type=text]{
+  width:100%;
+  min-height:52px;
+  border:1px solid var(--line);
+  border-radius:var(--radius-control);
+  background:var(--surface-elevated);
+  color:var(--ink);
+  padding:12px 16px;
+  text-align:center;
+  font-size:1.25rem;
+  font-weight:700;
+  letter-spacing:.22em;
+  text-transform:uppercase;
+}
+input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
+.btn{
+  width:100%;
+  min-height:48px;
+  border:0;
+  border-radius:var(--radius-control);
+  padding:12px 18px;
+  background:var(--accent);
+  color:var(--accent-ink);
+  font-weight:700;
+  font-size:.95rem;
+  cursor:pointer;
+}
+.btn:hover{background:#d97706}
+.btn:active{transform:scale(.985)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.feedback{min-height:22px;margin-top:12px;font-size:.88rem;color:var(--accent)}
 .feedback.error{color:var(--danger)}
 #control-panel{display:none}
-.connected{display:flex;align-items:center;gap:9px;padding:13px 14px;border-radius:13px;background:rgba(255,178,44,.10);border:1px solid rgba(255,178,44,.25);color:var(--cream);font-size:.9rem;margin:16px 0 22px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 4px rgba(255,178,44,.12);flex:none}
-.task-list{display:grid;gap:9px}
-.task-item{display:flex;align-items:center;gap:12px;min-height:54px;padding:12px 13px;border:1px solid var(--line);border-radius:13px;background:rgba(247,247,247,.035);font-size:.92rem;cursor:pointer}
-.task-item:has(input:checked){border-color:rgba(255,178,44,.55);background:rgba(255,178,44,.08)}
-.task-item input{width:21px;height:21px;flex:none;accent-color:var(--orange)}
-.actions{margin-top:18px}
-.progress-container{display:none;height:9px;background:#34251e;border-radius:99px;overflow:hidden;margin:18px 0 10px}
-.progress-bar{width:0;height:100%;background:var(--orange);transition:width .3s}
-.status-msg{font-size:.9rem;color:var(--orange);margin:10px 0}
-.log-box{display:none;white-space:pre-wrap;overflow:auto;max-height:260px;background:#080605;border:1px solid var(--line);border-radius:13px;padding:14px;color:#F7F7F7;font: .8rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
-.footnote{text-align:center;color:#8f8179;font-size:.76rem;margin:17px 8px 0}
-@media(min-width:560px){body{padding-left:22px;padding-right:22px}.token-wrap{grid-template-columns:1fr 145px}.token-wrap .btn{height:58px}.task-list{grid-template-columns:1fr 1fr}.task-item{font-size:.86rem}}
+.connected-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 14px;
+  border-radius:var(--radius-control);
+  background:var(--surface-elevated);
+  border:1px solid var(--line);
+  color:var(--ink);
+  font-size:.88rem;
+  margin:14px 0 8px;
+}
+.task-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.task-item{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:48px;
+  padding:10px 14px;
+  border:1px solid var(--line);
+  border-radius:var(--radius-control);
+  background:var(--surface-elevated);
+  font-size:.9rem;
+  cursor:pointer;
+  transition:border-color 140ms ease,background-color 140ms ease;
+}
+.task-item:hover{border-color:rgba(245,158,11,.45)}
+.task-item:has(input:checked){border-color:var(--accent);background:rgba(245,158,11,.08)}
+.task-item input{width:18px;height:18px;flex:none;accent-color:var(--accent);cursor:pointer}
+.actions{margin-top:16px}
+.progress-container{display:none;height:8px;background:var(--surface-elevated);border-radius:999px;overflow:hidden;margin:18px 0 10px}
+.progress-bar{width:100%;height:100%;background:var(--accent);transform-origin:left center;transform:scaleX(0);transition:transform 260ms ease-out}
+.status-msg{font-size:.9rem;color:var(--ink);margin:10px 0}
+.log-box{
+  display:none;
+  white-space:pre-wrap;
+  overflow:auto;
+  max-height:260px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:var(--radius-control);
+  padding:14px;
+  color:var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:.8125rem;
+  line-height:1.55;
+}
+.footnote{text-align:center;color:var(--muted);font-size:.8125rem;margin:16px 8px 0}
+@media(min-width:560px){
+  body{padding-left:24px;padding-right:24px}
+  .token-wrap{grid-template-columns:1fr 148px}
+  .token-wrap .btn{height:52px}
+  .task-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .task-item{font-size:.875rem}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms !important;animation-duration:.01ms !important}
+  .btn:active{transform:none}
+}
 </style>
 </head>
 <body>
 <div class="shell">
-  <header class="topbar"><div class="logo">🐕</div><div><div class="brand">ÇOMAR</div><div class="subtitle">Güvenli mobil bakım paneli</div></div></header>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand">ÇOMAR</div>
+      <div class="subtitle">Güvenli mobil bakım paneli</div>
+    </div>
+  </header>
   <main>
     <section class="card" id="auth-panel">
-      <span class="kicker">● Yerel ağ bağlantısı</span>
       <h1>Bilgisayarını telefonundan yönet.</h1>
       <p class="auth-copy">Bilgisayardaki Çomar uygulamasında gösterilen 6 karakterli güvenlik kodunu girerek devam et.</p>
       <form id="authForm" class="token-wrap">
@@ -279,9 +399,8 @@ input:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,178,44,.15)
     </section>
 
     <section class="card" id="control-panel">
-      <span class="kicker">● Bağlantı kuruldu</span>
       <h1>Uzaktan bakım</h1>
-      <div class="connected"><span class="dot"></span><span id="systemInfo">Çomar'a bağlı</span></div>
+      <div class="connected-bar"><span id="systemInfo">Çomar'a bağlı</span></div>
       <h2>Bakım görevlerini seç</h2>
       <div class="task-list" id="taskList">
         <label class="task-item"><input type="checkbox" value="geri_yukleme"> Sistem geri yükleme / anlık görüntü</label>
@@ -297,7 +416,7 @@ input:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,178,44,.15)
       </div>
       <div class="progress-container" id="progressBarContainer"><div class="progress-bar" id="progressBar"></div></div>
       <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
-      <div class="actions"><button class="btn" id="runBtn" type="button">🚀 Bakımı başlat</button></div>
+      <div class="actions"><button class="btn" id="runBtn" type="button">Bakımı başlat</button></div>
       <pre class="log-box" id="logBox">İşlem günlükleri burada görüntülenecek.</pre>
     </section>
   </main>
@@ -307,6 +426,9 @@ input:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,178,44,.15)
 let token = "";
 let pollInterval = null;
 const $ = id => document.getElementById(id);
+function setProgress(ratio){
+  $("progressBar").style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
+}
 function feedback(message, error=false){ $("authFeedback").textContent=message; $("authFeedback").classList.toggle("error",error); }
 
 $("tokenInput").addEventListener("input", e => {
@@ -336,13 +458,13 @@ $("runBtn").addEventListener("click", async () => {
   if(!gorevler.length){$("statusMsg").textContent="Önce en az bir görev seç.";return;}
   if(!confirm("Seçilen bakım görevleri bilgisayarda çalıştırılacak. Devam edilsin mi?"))return;
   $("runBtn").disabled=true;$("progressBarContainer").style.display="block";$("logBox").style.display="block";
-  $("progressBar").style.width="12%";$("statusMsg").textContent="Bakım komutu gönderiliyor…";
-  $("logBox").textContent="🐕 Çomar'a bakım komutu gönderildi…\n";
+  setProgress(0.12);$("statusMsg").textContent="Bakım komutu gönderiliyor…";
+  $("logBox").textContent="Çomar'a bakım komutu gönderildi…\n";
   try{
     const res=await fetch("/run",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","X-Comar-Token":token},body:JSON.stringify({gorevler})});
     const data=await res.json();
     if(!res.ok){$("statusMsg").textContent=data.mesaj||"İşlem başlatılamadı.";$("runBtn").disabled=false;return;}
-    $("progressBar").style.width="30%";$("statusMsg").textContent=data.mesaj||"İşlemler yürütülüyor…";
+    setProgress(0.30);$("statusMsg").textContent=data.mesaj||"İşlemler yürütülüyor…";
     if(pollInterval)clearInterval(pollInterval);
     pollInterval=setInterval(durumSorgula,1500);
     durumSorgula();
@@ -357,10 +479,10 @@ async function durumSorgula(){
     $("statusMsg").textContent="Durum: "+(data.son_durum||"Kontrol ediliyor");
     if(data.son_log){$("logBox").textContent=data.son_log;$("logBox").scrollTop=$("logBox").scrollHeight;}
     if(!data.calisiyor){
-      clearInterval(pollInterval);pollInterval=null;$("progressBar").style.width="100%";
-      $("statusMsg").textContent="✓ İşlem tamamlandı. Ayrıntılar için bilgisayardaki raporu kontrol et.";
+      clearInterval(pollInterval);pollInterval=null;setProgress(1);
+      $("statusMsg").textContent="İşlem tamamlandı. Ayrıntılar için bilgisayardaki raporu kontrol et.";
       $("runBtn").disabled=false;
-    }else{$("progressBar").style.width="65%";}
+    }else{setProgress(0.65);}
   }catch(err){$("statusMsg").textContent="Bağlantı geçici olarak kesildi; yeniden deneniyor…";}
 }
 </script>
@@ -372,7 +494,6 @@ async function durumSorgula(){
         if not self._oturum_dogrula(app):
             return
         if parsed.path == "/status":
-            # Son log verisini de arayüze anlık olarak gönderiyoruz
             with app.durum_kilidi:
                 log_icerik = "\n".join(app.log_satirlari[-250:])
                 son_durum = app.son_durum_metni
@@ -412,7 +533,7 @@ async function durumSorgula(){
                     return self._yanit_gonder(400, {"durum": "HATA", "mesaj": "Geçerli görev seçilmedi."})
 
                 istemci_ip = self.client_address[0]
-                app.yaz(f"\n🌐 [WI-FI KOMUT - {istemci_ip}] Tetiklenen görevler: {', '.join(gecerli_gorevler)}")
+                app.yaz(f"\n[WI-FI KOMUT - {istemci_ip}] Tetiklenen görevler: {', '.join(gecerli_gorevler)}")
                 app.root.after(0, lambda: app.uzaktan_baslat(gecerli_gorevler))
                 return self._yanit_gonder(200, {"durum": "BASLADI", "mesaj": "Görevler başarıyla başlatıldı!"})
             except Exception:
@@ -436,7 +557,8 @@ class ComarUygulama:
         self.dil = self.ayarlar.get("dil", "TR")
         self.tema_adi = self.ayarlar.get("tema", "dark")
 
-        self.root.geometry("1040x840")
+        self.root.geometry("1060x860")
+        self.root.minsize(820, 640)
         self.dry_run = tk.BooleanVar(value=self.ayarlar.get("dry_run", False))
         self.otomatik = tk.BooleanVar(value=self.ayarlar.get("otomatik", True))
         self.calisiyor = False
@@ -459,12 +581,11 @@ class ComarUygulama:
         masaustu = os.path.join(os.path.expanduser("~"), "Desktop")
         if not os.path.exists(masaustu):
             masaustu = os.path.expanduser("~")
-        
-        # Arşiv Klasörü Yapısı
+
         self.arsiv_klasor = os.path.join(masaustu, "Comar_Arsiv")
         if not os.path.exists(self.arsiv_klasor):
             os.makedirs(self.arsiv_klasor, exist_ok=True)
-            
+
         zaman_damgasi = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.rapor_yolu = os.path.join(self.arsiv_klasor, f"Comar_Rapor_{zaman_damgasi}.html")
 
@@ -485,7 +606,7 @@ class ComarUygulama:
                 time.sleep(10)
                 yeni_ip = self.ag_bilgisi_al()
                 if self.sunucu_aktif and yeni_ip != self.aktif_wifi:
-                    self.yaz("\n⚠️ [AĞ GÜVENLİĞİ] Wi-Fi ağı değiştiği algılandı! Güvenlik gereği sunucu kapatılıyor.")
+                    self.yaz("\n[AĞ GÜVENLİĞİ] Wi-Fi ağı değiştiği algılandı! Güvenlik gereği sunucu kapatılıyor.")
                     self.root.after(0, self.sunucu_kapat_otomatik)
                     break
         threading.Thread(target=kontrol, daemon=True).start()
@@ -503,7 +624,7 @@ class ComarUygulama:
                 self.guvenlik_kodu = ""
             self.btn_sunucu.config(text=self.t("sunucu_ac"))
             self.lbl_sunucu_bilgi.config(text="")
-            self.yaz("\n🛑 Web Kontrol Sunucusu güvenlik nedeniyle otomatik durduruldu.")
+            self.yaz("\nWeb Kontrol Sunucusu güvenlik nedeniyle otomatik durduruldu.")
 
     def ayarlari_yukle(self):
         if os.path.exists(AYAR_DOSYASI):
@@ -533,31 +654,33 @@ class ComarUygulama:
         self.style = ttk.Style()
         self.style.theme_use("clam")
 
-        self.ana = ttk.Frame(self.root, padding=15)
+        self.ana = ttk.Frame(self.root, padding=20)
         self.ana.pack(fill="both", expand=True)
 
         ust_bar = ttk.Frame(self.ana)
-        ust_bar.pack(fill="x", pady=(0, 10))
+        ust_bar.pack(fill="x", pady=(0, 14))
 
         baslik_kutu = ttk.Frame(ust_bar)
-        baslik_kutu.pack(side="left")
-        self.lbl_baslik = ttk.Label(baslik_kutu, text=self.t("baslik"), font=("Segoe UI", 16, "bold"))
+        baslik_kutu.pack(side="left", fill="x", expand=True)
+        self.lbl_baslik = ttk.Label(baslik_kutu, text=self.t("baslik"), font=("Segoe UI", 18, "bold"))
         self.lbl_baslik.pack(anchor="w")
         self.lbl_alt = ttk.Label(baslik_kutu, text=self.t("alt_baslik"), font=("Segoe UI", 9))
-        self.lbl_alt.pack(anchor="w")
+        self.lbl_alt.pack(anchor="w", pady=(2, 0))
 
         sag_butonlar = ttk.Frame(ust_bar)
         sag_butonlar.pack(side="right")
-        self.btn_sunucu = ttk.Button(sag_butonlar, text=self.t("sunucu_ac"), command=self.sunucu_degistir)
-        self.btn_sunucu.pack(side="left", padx=4)
-        ttk.Button(sag_butonlar, text=self.t("tema_degistir"), command=self.tema_degistir).pack(side="left", padx=4)
-        ttk.Button(sag_butonlar, text=self.t("dil_degistir"), command=self.dil_degistir).pack(side="left", padx=4)
+        self.btn_sunucu = ttk.Button(sag_butonlar, text=self.t("sunucu_ac"), style="Accent.TButton", command=self.sunucu_degistir)
+        self.btn_sunucu.pack(side="left", padx=(0, 6))
+        ttk.Button(sag_butonlar, text=self.t("tema_degistir"), style="Secondary.TButton", command=self.tema_degistir).pack(side="left", padx=(0, 6))
+        ttk.Button(sag_butonlar, text=self.t("dil_degistir"), style="Secondary.TButton", command=self.dil_degistir).pack(side="left")
 
-        self.lbl_sunucu_bilgi = ttk.Label(self.ana, text="", font=("Consolas", 10, "bold"))
-        self.lbl_sunucu_bilgi.pack(anchor="w", pady=(0, 5))
+        self.lbl_sunucu_bilgi = ttk.Label(self.ana, text="", font=("Segoe UI", 10, "bold"))
+        self.lbl_sunucu_bilgi.pack(anchor="w", pady=(0, 8))
 
-        gorev_frame = ttk.LabelFrame(self.ana, text=self.t("islemler"), padding=10)
-        gorev_frame.pack(fill="x", pady=5)
+        gorev_frame = ttk.LabelFrame(self.ana, text=self.t("islemler"), padding=14)
+        gorev_frame.pack(fill="x", pady=(0, 10))
+        gorev_frame.columnconfigure(0, weight=1, uniform="gorev")
+        gorev_frame.columnconfigure(1, weight=1, uniform="gorev")
 
         eski_secimler = {k: v.get() for k, v in self.vars.items()}
         self.vars.clear()
@@ -566,30 +689,30 @@ class ComarUygulama:
             v = tk.BooleanVar(value=eski_secimler.get(k, True))
             self.vars[k] = v
             lbl = CEVIRILER[self.dil]["gorevler"][k]
-            ttk.Checkbutton(gorev_frame, text=lbl, variable=v).grid(row=i // 2, column=i % 2, sticky="w", padx=10, pady=4)
+            ttk.Checkbutton(gorev_frame, text=lbl, variable=v).grid(row=i // 2, column=i % 2, sticky="w", padx=8, pady=5)
 
         btn_frame = ttk.Frame(self.ana)
-        btn_frame.pack(fill="x", pady=8)
-        ttk.Button(btn_frame, text=self.t("tumunu_sec"), command=self.tumunu_sec).pack(side="left", padx=2)
-        ttk.Button(btn_frame, text=self.t("temizle"), command=self.temizle).pack(side="left", padx=2)
-        ttk.Checkbutton(btn_frame, text=self.t("kuru_calistir"), variable=self.dry_run).pack(side="left", padx=15)
-        ttk.Checkbutton(btn_frame, text=self.t("oto_rapor"), variable=self.otomatik).pack(side="left", padx=5)
+        btn_frame.pack(fill="x", pady=(0, 10))
+        ttk.Button(btn_frame, text=self.t("tumunu_sec"), style="Secondary.TButton", command=self.tumunu_sec).pack(side="left", padx=(0, 6))
+        ttk.Button(btn_frame, text=self.t("temizle"), style="Secondary.TButton", command=self.temizle).pack(side="left", padx=(0, 18))
+        ttk.Checkbutton(btn_frame, text=self.t("kuru_calistir"), variable=self.dry_run).pack(side="left", padx=(0, 16))
+        ttk.Checkbutton(btn_frame, text=self.t("oto_rapor"), variable=self.otomatik).pack(side="left")
 
-        self.calistir_btn = ttk.Button(self.ana, text=self.t("baslat"), command=self.baslat)
-        self.calistir_btn.pack(fill="x", pady=8, ipady=4)
+        self.calistir_btn = ttk.Button(self.ana, text=self.t("baslat"), style="Primary.TButton", command=self.baslat)
+        self.calistir_btn.pack(fill="x", pady=(0, 10), ipady=6)
 
         self.progress = ttk.Progressbar(self.ana, mode="determinate")
-        self.progress.pack(fill="x", pady=5)
+        self.progress.pack(fill="x", pady=(0, 8))
 
-        self.durum = ttk.Label(self.ana, text=self.t("hazir"))
-        self.durum.pack(anchor="w")
+        self.durum = ttk.Label(self.ana, text=self.t("hazir"), font=("Segoe UI", 9))
+        self.durum.pack(anchor="w", pady=(0, 6))
 
-        self.log = scrolledtext.ScrolledText(self.ana, height=18, font=("Consolas", 9), borderwidth=1, relief="flat")
-        self.log.pack(fill="both", expand=True, pady=5)
+        self.log = scrolledtext.ScrolledText(self.ana, height=16, font=("Consolas", 9), borderwidth=1, relief="solid", padx=10, pady=10)
+        self.log.pack(fill="both", expand=True, pady=(0, 10))
 
         alt = ttk.Frame(self.ana)
         alt.pack(fill="x")
-        ttk.Button(alt, text=self.t("rapor_ac"), command=self.rapor_ac).pack(side="right")
+        ttk.Button(alt, text=self.t("rapor_ac"), style="Secondary.TButton", command=self.rapor_ac).pack(side="right")
 
     def sunucu_degistir(self):
         if not self.sunucu_aktif:
@@ -607,15 +730,15 @@ class ComarUygulama:
                 threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
                 self.sunucu_aktif = True
                 self.btn_sunucu.config(text=self.t("sunucu_kapat"))
-                
+
                 baglanti_url = f"http://{yerel_ip}:{SUNUCU_PORT}/"
-                bilgi = f"🟢 Güvenli Wi-Fi Sunucu Aktif | IP: {yerel_ip} | Kod: [ {self.guvenlik_kodu} ]"
-                self.lbl_sunucu_bilgi.config(text=bilgi, foreground="#00c853")
-                self.yaz(f"\n🌐 {bilgi}")
-                
-                # Konsol QR Kod Üretimi
+                bilgi = f"Güvenli Wi-Fi Sunucu Aktif | IP: {yerel_ip} | Kod: [ {self.guvenlik_kodu} ]"
+                tm = TEMALAR[self.tema_adi]
+                self.lbl_sunucu_bilgi.config(text=bilgi, foreground=tm["status_ok"])
+                self.yaz(f"\n{bilgi}")
+
                 if QR_KUTUPHANE_VAR:
-                    self.yaz("\n📱 Telefonunuzla doğrudan bağlanmak için bu QR kodu tarayabilirsiniz:")
+                    self.yaz("\nTelefonunuzla doğrudan bağlanmak için bu QR kodu tarayabilirsiniz:")
                     qr = qrcode.QRCode()
                     qr.add_data(baglanti_url)
                     qr.make(fit=True)
@@ -623,7 +746,7 @@ class ComarUygulama:
                     qr.print_ascii(out=f)
                     self.yaz(f.getvalue())
                 else:
-                    self.yaz(f"💡 Bağlantı Adresi: {baglanti_url}")
+                    self.yaz(f"Bağlantı Adresi: {baglanti_url}")
 
             except Exception as e:
                 messagebox.showerror("Sunucu Hatası", "Sunucu başlatılamadı. Lütfen port kullanımını kontrol edin.")
@@ -634,15 +757,24 @@ class ComarUygulama:
         tm = TEMALAR[self.tema_adi]
         self.root.configure(bg=tm["bg"])
         self.style.configure("TFrame", background=tm["bg"])
-        self.style.configure("TLabelframe", background=tm["bg"], foreground=tm["fg"])
+        self.style.configure("TLabelframe", background=tm["surface"], foreground=tm["fg"], bordercolor=tm["border"], relief="solid")
         self.style.configure("TLabelframe.Label", background=tm["bg"], foreground=tm["accent"], font=("Segoe UI", 10, "bold"))
         self.style.configure("TLabel", background=tm["bg"], foreground=tm["fg"])
-        self.style.configure("TCheckbutton", background=tm["bg"], foreground=tm["fg"])
-        self.style.configure("TButton", padding=5)
-        self.lbl_baslik.configure(foreground=tm["accent"])
+        self.style.configure("TCheckbutton", background=tm["surface"], foreground=tm["fg"], font=("Segoe UI", 9))
+        self.style.map("TCheckbutton", background=[("active", tm["surface_alt"])], foreground=[("active", tm["fg"])])
+        self.style.configure("Secondary.TButton", background=tm["surface_alt"], foreground=tm["fg"], bordercolor=tm["border"], padding=(12, 6), font=("Segoe UI", 9, "bold"))
+        self.style.map("Secondary.TButton", background=[("active", tm["border"]), ("pressed", tm["surface"])])
+        self.style.configure("Accent.TButton", background=tm["surface_alt"], foreground=tm["accent"], bordercolor=tm["accent"], padding=(12, 6), font=("Segoe UI", 9, "bold"))
+        self.style.map("Accent.TButton", background=[("active", tm["surface"]), ("pressed", tm["surface_alt"])])
+        self.style.configure("Primary.TButton", background=tm["accent"], foreground=tm["accent_fg"], bordercolor=tm["accent"], padding=(14, 8), font=("Segoe UI", 10, "bold"))
+        self.style.map("Primary.TButton", background=[("active", tm["accent_hover"]), ("pressed", tm["accent_hover"])])
+        self.style.configure("Horizontal.TProgressbar", background=tm["accent"], troughcolor=tm["trough"], bordercolor=tm["border"], lightcolor=tm["accent"], darkcolor=tm["accent"])
+        self.lbl_baslik.configure(foreground=tm["fg"])
         self.lbl_alt.configure(foreground=tm["sub_fg"])
         self.durum.configure(foreground=tm["sub_fg"])
-        self.log.configure(bg=tm["log_bg"], fg=tm["log_fg"], insertbackground=tm["fg"])
+        if self.sunucu_aktif:
+            self.lbl_sunucu_bilgi.configure(foreground=tm["status_ok"])
+        self.log.configure(bg=tm["log_bg"], fg=tm["log_fg"], insertbackground=tm["log_fg"], highlightbackground=tm["border"], highlightcolor=tm["accent"])
 
     def tema_degistir(self):
         self.tema_adi = "light" if self.tema_adi == "dark" else "dark"
@@ -705,7 +837,6 @@ class ComarUygulama:
     def uzaktan_baslat(self, secili):
         if self.calisiyor:
             return
-        # Tk değişkenlerini arka plan iş parçacığından okumamak için başlangıçta kopyala.
         self.kuru_calistirma = bool(self.dry_run.get())
         self.otomatik_rapor_calistir = bool(self.otomatik.get())
         self.calisiyor = True
@@ -751,23 +882,22 @@ class ComarUygulama:
             for i, k in enumerate(secili):
                 gorev_adi = CEVIRILER[self.dil]["gorevler"][k]
                 self.durum_guncelle(f"{self.t('isleniyor')}: {gorev_adi} ({i + 1}/{len(secili)})")
-                self.yaz(f"\n🐕 >>> [{gorev_adi}] başlıyor...")
+                self.yaz(f"\n>>> [{gorev_adi}] başlıyor...")
                 try:
                     self.sonuclar[k] = self.gorev(k)
                 except Exception as e:
                     self.sonuclar[k] = ("HATA", str(e))
-                
+
                 durum_kod, detay = self.sonuclar[k]
                 self.yaz(f">>> Durum: {durum_kod}")
                 if detay.strip():
-                    # Detaylı geri bildirimin log penceresine daha okunaklı basılması
-                    for satir in detay.strip().splitlines()[:10]:  # Uzun çıkışları sınırla
+                    for satir in detay.strip().splitlines()[:10]:
                         self.yaz(f"    • {satir}")
-                
+
                 self.root.after(0, lambda v=i + 1: self.progress.configure(value=v))
 
             self.rapor_olustur()
-            self.yaz(f"\n📄 Rapor arşivlendi: {self.rapor_yolu}")
+            self.yaz(f"\nRapor arşivlendi: {self.rapor_yolu}")
             if self.otomatik_rapor_calistir:
                 self.rapor_ac()
             self.durum_guncelle(self.t("tamamlandi"))
@@ -800,7 +930,6 @@ class ComarUygulama:
         return ("ATLADI", "Linux snapshot aracı atlandı.")
 
     def gorev_gecici_temizlik(self):
-        """Yalnızca geçerli kullanıcının geçici klasöründeki öğeleri temizler."""
         hedef = tempfile.gettempdir()
         silinen = 0
         atlanan = 0
@@ -813,7 +942,6 @@ class ComarUygulama:
         for oge in ogeler:
             tam = os.path.join(hedef, oge)
             try:
-                # Unix sistemlerde ortak /tmp içindeki diğer kullanıcıların dosyalarına dokunma.
                 if hasattr(os, "getuid") and os.stat(tam, follow_symlinks=False).st_uid != os.getuid():
                     atlanan += 1
                     continue
@@ -1018,21 +1146,24 @@ class ComarUygulama:
         return ("ATLADI", "S.M.A.R.T. denetimi için smartmontools (smartctl) kurulu değil; sağlık durumu doğrulanamadı.")
 
     def rapor_olustur(self):
-        renk = {"OK": "#34a853", "HATA": "#ea4335", "ATLADI": "#fbbc04", "BILINMEYEN": "#5f6368"}
+        renk = {"OK": "#15803d", "HATA": "#dc2626", "ATLADI": "#b45309", "BILINMEYEN": "#52525b"}
         parcalar = [
             '<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Çomar Arşiv Raporu</title><style>',
-            'body{font-family:Segoe UI,sans-serif;background:#f0f2f5;padding:20px}.container{max-width:900px;margin:auto;background:#fff;padding:25px;border-radius:10px;box-shadow:0 4px 15px rgba(0,0,0,0.1)}',
-            'pre{background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:6px;white-space:pre-wrap}.badge{padding:3px 8px;border-radius:10px;color:#fff;font-size:0.8em;margin-left:8px}',
-            '</style></head><body><div class="container"><h1>🐕 Çomar Sistem Bakım Raporu</h1>',
-            f'<p><b>Oluşturulma Tarihi:</b> {datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")}</p><hr>'
+            'body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f5f5f3;color:#18181b;padding:24px;margin:0;line-height:1.5}',
+            '.container{max-width:920px;margin:auto;background:#ffffff;padding:28px;border-radius:16px;border:1px solid #e4e4e7}',
+            'h1{margin:0 0 8px;font-size:1.6rem;letter-spacing:-0.02em}',
+            'pre{background:#141417;color:#f4f4f5;padding:14px;border-radius:10px;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:0.85rem}',
+            '.badge{padding:3px 9px;border-radius:6px;color:#ffffff;font-size:0.78rem;font-weight:700;margin-left:8px;vertical-align:middle}',
+            '</style></head><body><div class="container"><h1>Çomar Sistem Bakım Raporu</h1>',
+            f'<p><b>Oluşturulma Tarihi:</b> {datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")}</p><hr>',
         ]
         for k, (durum, icerik) in self.sonuclar.items():
             guvenli = icerik.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             baslik = html.escape(CEVIRILER[self.dil]["gorevler"].get(k, k))
             guvenli_durum = html.escape(str(durum))
-            parcalar.append(f'<h3>{baslik}<span class="badge" style="background:{renk.get(durum, "#555")}">{guvenli_durum}</span></h3><pre>{guvenli}</pre>')
+            parcalar.append(f'<h3>{baslik}<span class="badge" style="background:{renk.get(durum, "#52525b")}">{guvenli_durum}</span></h3><pre>{guvenli}</pre>')
         parcalar.append('</div></body></html>')
-        
+
         with open(self.rapor_yolu, "w", encoding="utf-8") as f:
             f.write("".join(parcalar))
 
